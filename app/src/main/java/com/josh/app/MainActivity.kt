@@ -4,14 +4,14 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,102 +19,178 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.json.JSONArray
+import org.json.JSONObject
 
-private val Ink = Color(0xFF090D18)
-private val Panel = Color(0xFF171F30)
+private val Background = Color(0xFF090D18)
+private val SurfaceDark = Color(0xFF171F30)
 private val Gold = Color(0xFFFFC247)
-private data class Film(val title:String, val genre:String, val year:String, val description:String)
-
-private val films = listOf(
-    Film("The Last Horizon","Adventure","2025","A crew sets out on a journey beyond the known world."),
-    Film("Midnight Run","Action","2024","A courier races through the city to protect a mysterious package."),
-    Film("Hidden Truth","Drama","2025","A family discovers secrets that change everything."),
-    Film("Wild Kingdom","Adventure","2023","An unforgettable journey through the natural world."),
-    Film("Code Breaker","Thriller","2024","A young analyst uncovers a dangerous digital conspiracy."),
-    Film("Laugh Out Loud","Comedy","2023","Friends turn an ordinary weekend into total chaos.")
-)
+private data class Movie(val name: String, val category: String, val year: String)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val prefs = getSharedPreferences("josh", MODE_PRIVATE)
+        val prefs = getSharedPreferences("vjs_dashboard", MODE_PRIVATE)
+        fun loadMovies(): List<Movie> {
+            val array = JSONArray(prefs.getString("movies", "[]"))
+            return (0 until array.length()).map { i ->
+                val item = array.getJSONObject(i)
+                Movie(item.optString("name"), item.optString("category"), item.optString("year"))
+            }
+        }
+        fun saveMovies(movies: List<Movie>) {
+            val array = JSONArray()
+            movies.forEach { movie ->
+                array.put(JSONObject().put("name", movie.name).put("category", movie.category).put("year", movie.year))
+            }
+            prefs.edit().putString("movies", array.toString()).apply()
+        }
+
         setContent {
-            var query by remember { mutableStateOf("") }
-            var genre by remember { mutableStateOf("All") }
-            var selected by remember { mutableStateOf<Film?>(null) }
-            var watchlist by remember { mutableStateOf(prefs.getStringSet("saved", emptySet())!!.toSet()) }
-            val filtered = films.filter { (genre == "All" || it.genre == genre) &&
-                (it.title.contains(query,true) || it.description.contains(query,true)) }
-            MaterialTheme(colorScheme = darkColorScheme(primary=Gold, background=Ink, surface=Panel)) {
-                Surface(Modifier.fillMaxSize(), color=Ink) {
-                    if (selected == null) {
-                        Column(Modifier.fillMaxSize().padding(20.dp)) {
-                            Text("JOSH APP", color=Gold, fontSize=13.sp, fontWeight=FontWeight.Bold, letterSpacing=3.sp)
-                            Text("Movies for your moments.", color=Color.White, fontSize=27.sp, fontWeight=FontWeight.ExtraBold)
-                            Spacer(Modifier.height(18.dp))
-                            OutlinedTextField(query,{query=it}, modifier=Modifier.fillMaxWidth(),
-                                placeholder={Text("Search movies")}, leadingIcon={Icon(Icons.Default.Search,null)},
-                                singleLine=true, shape=RoundedCornerShape(16.dp))
-                            Spacer(Modifier.height(12.dp))
-                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                listOf("All","Action","Adventure","Drama","Comedy","Thriller").forEach {
-                                    FilterChip(selected=genre==it,onClick={genre=it},label={Text(it)})
-                                }
+            var movies by remember { mutableStateOf(loadMovies()) }
+            var search by remember { mutableStateOf("") }
+            var categoryFilter by remember { mutableStateOf("All") }
+            var showAdd by remember { mutableStateOf(false) }
+            var movieName by remember { mutableStateOf("") }
+            var movieCategory by remember { mutableStateOf("Action") }
+            var movieYear by remember { mutableStateOf("") }
+            var error by remember { mutableStateOf("") }
+            val categories = listOf("Action", "Adventure", "Comedy", "Drama", "Horror", "Romance", "Thriller", "Documentary", "Animation", "Other")
+            val visible = movies.filter {
+                (categoryFilter == "All" || it.category == categoryFilter) &&
+                (it.name.contains(search, true) || it.year.contains(search))
+            }
+
+            MaterialTheme(colorScheme = darkColorScheme(primary = Gold, background = Background, surface = SurfaceDark)) {
+                Surface(Modifier.fillMaxSize(), color = Background) {
+                    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 22.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Movie, null, tint = Gold, modifier = Modifier.size(34.dp))
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("YOUR VJ'S", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+                                Text("DASHBOARD", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
                             }
-                            Spacer(Modifier.height(10.dp))
-                            Text("DISCOVER", color=Gold, fontWeight=FontWeight.Bold, letterSpacing=2.sp)
-                            LazyColumn(verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                                items(filtered) { film ->
-                                    Card(Modifier.fillMaxWidth().clickable { selected=film }, colors=CardDefaults.cardColors(containerColor=Panel)) {
-                                        Row(Modifier.padding(16.dp), verticalAlignment=Alignment.CenterVertically) {
-                                            Box(Modifier.size(68.dp,88.dp).background(Color(0xFF29354B),RoundedCornerShape(10.dp)),contentAlignment=Alignment.Center) {
-                                                Text("▶",color=Gold,fontSize=25.sp)
+                            FilledTonalButton(onClick = { showAdd = true }) {
+                                Icon(Icons.Default.Add, null)
+                                Spacer(Modifier.width(4.dp))
+                                Text("Add Movie")
+                            }
+                        }
+                        Spacer(Modifier.height(18.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SummaryCard("TOTAL MOVIES", movies.size.toString(), Modifier.weight(1f))
+                            SummaryCard("CATEGORIES", movies.map { it.category }.distinct().size.toString(), Modifier.weight(1f))
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        OutlinedTextField(
+                            value = search, onValueChange = { search = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text("Search movie name or year") },
+                            leadingIcon = { Icon(Icons.Default.Search, null) },
+                            singleLine = true, shape = RoundedCornerShape(14.dp)
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Text("MOVIE CATEGORY", color = Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.5.sp)
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            listOf("All", "Action", "Comedy", "Drama", "Horror").forEach { category ->
+                                FilterChip(selected = categoryFilter == category, onClick = { categoryFilter = category }, label = { Text(category) })
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Text("MOVIE LIBRARY  •  ${visible.size}", color = Gold, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                        Spacer(Modifier.height(8.dp))
+                        if (visible.isEmpty()) {
+                            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                                Text(if (movies.isEmpty()) "No movies added yet.\nTap Add Movie to create your library." else "No movies match your search.", color = Color.LightGray)
+                            }
+                        } else {
+                            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                items(visible) { movie ->
+                                    Card(colors = CardDefaults.cardColors(containerColor = SurfaceDark), shape = RoundedCornerShape(14.dp)) {
+                                        Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Box(Modifier.size(48.dp).background(Color(0xFF29354B), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                                                Icon(Icons.Default.Movie, null, tint = Gold, modifier = Modifier.size(26.dp))
                                             }
-                                            Column(Modifier.weight(1f).padding(start=14.dp)) {
-                                                Text(film.title,color=Color.White,fontSize=18.sp,fontWeight=FontWeight.Bold)
-                                                Text("${film.genre} • ${film.year}",color=Gold,fontSize=12.sp)
-                                                Text(film.description,color=Color.LightGray,fontSize=13.sp,maxLines=2)
+                                            Column(Modifier.weight(1f).padding(start = 13.dp)) {
+                                                Text(movie.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                                                Text(movie.category, color = Gold, fontSize = 13.sp)
+                                                Text("Year: ${movie.year}", color = Color.LightGray, fontSize = 12.sp)
                                             }
-                                            IconButton(onClick={
-                                                val next=watchlist.toMutableSet()
-                                                if(!next.add(film.title)) next.remove(film.title)
-                                                watchlist=next
-                                                prefs.edit().putStringSet("saved",next).apply()
-                                            }) { Icon(Icons.Default.Bookmark,null,tint=if(film.title in watchlist) Gold else Color.Gray) }
+                                            TextButton(onClick = {
+                                                movies = movies.filterNot { it == movie }
+                                                saveMovies(movies)
+                                            }) { Text("Delete", color = Color(0xFFFF7777)) }
                                         }
                                     }
                                 }
                             }
-                            Text("MY WATCHLIST: ${watchlist.size} saved",color=Gold,modifier=Modifier.padding(top=8.dp))
                         }
-                    } else {
-                        Column(Modifier.fillMaxSize().padding(22.dp)) {
-                            IconButton(onClick={selected=null}) { Icon(Icons.Default.ArrowBack,"Back",tint=Gold) }
-                            Spacer(Modifier.height(28.dp))
-                            Box(Modifier.fillMaxWidth().height(220.dp).background(Panel,RoundedCornerShape(22.dp)),contentAlignment=Alignment.Center) {
-                                Text("▶",color=Gold,fontSize=64.sp)
-                            }
-                            Spacer(Modifier.height(24.dp))
-                            Text(selected!!.title,color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
-                            Text("${selected!!.genre} • ${selected!!.year}",color=Gold)
-                            Spacer(Modifier.height(12.dp))
-                            Text(selected!!.description,color=Color.LightGray,fontSize=16.sp)
-                            Spacer(Modifier.height(22.dp))
-                            Text("Movie preview",color=Gold,fontWeight=FontWeight.Bold)
-                            Text("This demo catalogue uses sample titles. Add your licensed movie video URLs to enable playback.",color=Color.LightGray)
-                            Spacer(Modifier.height(20.dp))
-                            Button(onClick={
-                                val next=watchlist.toMutableSet()
-                                if(!next.add(selected!!.title)) next.remove(selected!!.title)
-                                watchlist=next
-                                prefs.edit().putStringSet("saved",next).apply()
-                            }) { Text(if(selected!!.title in watchlist) "Remove from watchlist" else "Add to watchlist") }
-                        }
+                        Text("YOUR VJ'S DASHBOARD  •  MOVIE MANAGER", color = Color.Gray, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp))
+                    }
+
+                    if (showAdd) {
+                        AlertDialog(
+                            onDismissRequest = { showAdd = false; error = "" },
+                            title = { Text("Add a movie", fontWeight = FontWeight.Bold) },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    OutlinedTextField(movieName, { movieName = it; error = "" }, label = { Text("Movie name") }, singleLine = true)
+                                    Text("Movie category", color = Gold, fontWeight = FontWeight.Bold)
+                                    var expanded by remember { mutableStateOf(false) }
+                                    Box {
+                                        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+                                            Text(movieCategory)
+                                        }
+                                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                                            categories.forEach { category ->
+                                                DropdownMenuItem(text = { Text(category) }, onClick = { movieCategory = category; expanded = false })
+                                            }
+                                        }
+                                    }
+                                    OutlinedTextField(
+                                        movieYear, { if (it.length <= 4 && it.all(Char::isDigit)) movieYear = it; error = "" },
+                                        label = { Text("Movie year (e.g. 2026)") },
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        singleLine = true
+                                    )
+                                    if (error.isNotBlank()) Text(error, color = Color.Red, fontSize = 12.sp)
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(onClick = {
+                                    when {
+                                        movieName.isBlank() -> error = "Enter the movie name."
+                                        movieYear.length != 4 -> error = "Enter a valid 4-digit year."
+                                        else -> {
+                                            movies = movies + Movie(movieName.trim(), movieCategory, movieYear)
+                                            saveMovies(movies)
+                                            movieName = ""; movieYear = ""; movieCategory = "Action"
+                                            error = ""; showAdd = false
+                                        }
+                                    }
+                                }) { Text("SAVE MOVIE", color = Gold, fontWeight = FontWeight.Bold) }
+                            },
+                            dismissButton = { TextButton(onClick = { showAdd = false; error = "" }) { Text("CANCEL") } },
+                            containerColor = SurfaceDark, titleContentColor = Color.White, textContentColor = Color.White
+                        )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SummaryCard(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = SurfaceDark), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.padding(14.dp)) {
+            Text(label, color = Color.LightGray, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(value, color = Gold, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
         }
     }
 }
