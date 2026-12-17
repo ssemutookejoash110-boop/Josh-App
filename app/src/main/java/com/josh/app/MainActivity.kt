@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             var movies by remember { mutableStateOf(loadMovies()) }
             var uploads by remember { mutableStateOf(loadUploads()) }
-            var selectedTab by remember { mutableStateOf("Library") }
+            var selectedTab by remember { mutableStateOf("Dashboard") }
             var search by remember { mutableStateOf("") }
             var categoryFilter by remember { mutableStateOf("All") }
             var showAdd by remember { mutableStateOf(false) }
@@ -114,7 +114,7 @@ class MainActivity : ComponentActivity() {
                         }
                         Spacer(Modifier.height(18.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            listOf("Library", "Upload").forEach { tab ->
+                            listOf("Dashboard", "Library", "Upload").forEach { tab ->
                                 val active = selectedTab == tab
                                 Button(
                                     onClick = { selectedTab = tab },
@@ -134,7 +134,47 @@ class MainActivity : ComponentActivity() {
                         }
                         Spacer(Modifier.height(16.dp))
 
-                        if (selectedTab == "Library") {
+                        if (selectedTab == "Dashboard") {
+                            Text("WELCOME BACK, VJ!", color = Gold, fontWeight = FontWeight.Bold, fontSize = 13.sp, letterSpacing = 1.5.sp)
+                            Spacer(Modifier.height(6.dp))
+                            Text("Your movie control centre", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                            Spacer(Modifier.height(16.dp))
+                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF202C43)), shape = RoundedCornerShape(18.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                                    Text("YOUR VJ DASHBOARD", color = Gold, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                                    Spacer(Modifier.height(8.dp))
+                                    Text("Manage your movies in one place.", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.height(6.dp))
+                                    Text("Add movie details, organise categories and select video files from your phone.", color = Color.LightGray, fontSize = 13.sp)
+                                    Spacer(Modifier.height(14.dp))
+                                    Button(onClick = { selectedTab = "Library"; showAdd = true }) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(6.dp)); Text("ADD NEW MOVIE") }
+                                }
+                            }
+                            Spacer(Modifier.height(14.dp))
+                            Text("LIBRARY OVERVIEW", color = Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.5.sp)
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SummaryCard("TOTAL MOVIES", movies.size.toString(), Modifier.weight(1f))
+                                SummaryCard("CATEGORIES", movies.map { it.category }.distinct().size.toString(), Modifier.weight(1f))
+                                SummaryCard("VIDEOS SELECTED", uploads.size.toString(), Modifier.weight(1f))
+                            }
+                            Spacer(Modifier.height(16.dp))
+                            Text("QUICK ACCESS", color = Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.5.sp)
+                            Spacer(Modifier.height(8.dp))
+                            Card(colors = CardDefaults.cardColors(containerColor = SurfaceDark), shape = RoundedCornerShape(14.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(6.dp)) {
+                                    TextButton(onClick = { selectedTab = "Library" }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Movie, null, tint = Gold); Spacer(Modifier.width(10.dp)); Text("Open Movie Library", color = Color.White); Spacer(Modifier.weight(1f)); Text("›", color = Gold, fontSize = 22.sp) }
+                                    Divider(color = Color(0xFF303B50))
+                                    TextButton(onClick = { selectedTab = "Upload" }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.UploadFile, null, tint = Gold); Spacer(Modifier.width(10.dp)); Text("Upload a Video", color = Color.White); Spacer(Modifier.weight(1f)); Text("›", color = Gold, fontSize = 22.sp) }
+                                }
+                            }
+                            Spacer(Modifier.height(16.dp))
+                            Text("RECENTLY ADDED", color = Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.5.sp)
+                            Spacer(Modifier.height(8.dp))
+                            if (movies.isEmpty()) { Text("Your recent movies will appear here after you add them.", color = Color.LightGray, fontSize = 13.sp) }
+                            else { movies.takeLast(3).asReversed().forEach { movie -> Text("•  " + movie.name + " — " + movie.category + " (" + movie.year + ")", color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp)) } }
+                            Spacer(Modifier.weight(1f))
+                        } else if (selectedTab == "Library") {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 SummaryCard("TOTAL MOVIES", movies.size.toString(), Modifier.weight(1f))
                                 SummaryCard("CATEGORIES", movies.map { it.category }.distinct().size.toString(), Modifier.weight(1f))
